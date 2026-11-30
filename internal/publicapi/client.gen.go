@@ -687,7 +687,7 @@ type DeleteProjectBackupParams struct {
 
 // RestoreProjectBackupParams defines parameters for RestoreProjectBackup.
 type RestoreProjectBackupParams struct {
-	// DrainRequests Wait for in-flight requests to drain before starting the restore. Defaults to false.
+	// DrainRequests Keep the current site available while the backup is restored, and let in-flight requests finish after switching to the restored site. When false, enable maintenance mode during restoration. Defaults to false.
 	DrainRequests *bool `form:"drain_requests,omitempty" json:"drain_requests,omitempty"`
 
 	// IdempotencyKey Opaque client-supplied retry token (any string up to 128 chars; UUIDs work well). If the server has seen this key on a prior request with the same body, it replays the recorded response. A different body under the same key returns 409.
@@ -1118,6 +1118,9 @@ type ClientInterface interface {
 	// DeleteProjectBackup request
 	DeleteProjectBackup(ctx context.Context, project string, backup string, params *DeleteProjectBackupParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetProjectBackup request
+	GetProjectBackup(ctx context.Context, project string, backup string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DownloadProjectBackupDatabase request
 	DownloadProjectBackupDatabase(ctx context.Context, project string, backup string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -1137,6 +1140,9 @@ type ClientInterface interface {
 
 	// DeleteProjectDomain request
 	DeleteProjectDomain(ctx context.Context, project string, domain string, params *DeleteProjectDomainParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProjectDomain request
+	GetProjectDomain(ctx context.Context, project string, domain string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateProjectDomainWithBody request with any body
 	UpdateProjectDomainWithBody(ctx context.Context, project string, domain string, params *UpdateProjectDomainParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1208,6 +1214,9 @@ type ClientInterface interface {
 	// DeleteProjectVariable request
 	DeleteProjectVariable(ctx context.Context, project string, variable string, params *DeleteProjectVariableParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetProjectVariable request
+	GetProjectVariable(ctx context.Context, project string, variable string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// UpdateProjectVariableWithBody request with any body
 	UpdateProjectVariableWithBody(ctx context.Context, project string, variable string, params *UpdateProjectVariableParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -1256,6 +1265,9 @@ type ClientInterface interface {
 	// ListMeBillingPaymentMethods request
 	ListMeBillingPaymentMethods(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetMeBillingPaymentMethod request
+	GetMeBillingPaymentMethod(ctx context.Context, paymentMethod string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetMeBillingStatementPDF request
 	GetMeBillingStatementPDF(ctx context.Context, period string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -1267,6 +1279,9 @@ type ClientInterface interface {
 
 	// DeleteMeNotification request
 	DeleteMeNotification(ctx context.Context, notification string, params *DeleteMeNotificationParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMeNotification request
+	GetMeNotification(ctx context.Context, notification string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMeVerify request
 	ListMeVerify(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1285,8 +1300,14 @@ type ClientInterface interface {
 	// GetWorkspaceBillingTransfer request
 	GetWorkspaceBillingTransfer(ctx context.Context, workspace string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetPendingWorkspaceInvite request
+	GetPendingWorkspaceInvite(ctx context.Context, workspace string, invite string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListWorkspaceMembers request
 	ListWorkspaceMembers(ctx context.Context, workspace string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWorkspaceMember request
+	GetWorkspaceMember(ctx context.Context, workspace string, user string, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 func (c *Client) ListProjects(ctx context.Context, params *ListProjectsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1445,6 +1466,18 @@ func (c *Client) DeleteProjectBackup(ctx context.Context, project string, backup
 	return c.Client.Do(req)
 }
 
+func (c *Client) GetProjectBackup(ctx context.Context, project string, backup string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProjectBackupRequest(c.Server, project, backup)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) DownloadProjectBackupDatabase(ctx context.Context, project string, backup string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDownloadProjectBackupDatabaseRequest(c.Server, project, backup)
 	if err != nil {
@@ -1519,6 +1552,18 @@ func (c *Client) CreateProjectDomain(ctx context.Context, project string, params
 
 func (c *Client) DeleteProjectDomain(ctx context.Context, project string, domain string, params *DeleteProjectDomainParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteProjectDomainRequest(c.Server, project, domain, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetProjectDomain(ctx context.Context, project string, domain string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProjectDomainRequest(c.Server, project, domain)
 	if err != nil {
 		return nil, err
 	}
@@ -1829,6 +1874,18 @@ func (c *Client) DeleteProjectVariable(ctx context.Context, project string, vari
 	return c.Client.Do(req)
 }
 
+func (c *Client) GetProjectVariable(ctx context.Context, project string, variable string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProjectVariableRequest(c.Server, project, variable)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) UpdateProjectVariableWithBody(ctx context.Context, project string, variable string, params *UpdateProjectVariableParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateProjectVariableRequestWithBody(c.Server, project, variable, params, contentType, body)
 	if err != nil {
@@ -2033,6 +2090,18 @@ func (c *Client) ListMeBillingPaymentMethods(ctx context.Context, reqEditors ...
 	return c.Client.Do(req)
 }
 
+func (c *Client) GetMeBillingPaymentMethod(ctx context.Context, paymentMethod string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMeBillingPaymentMethodRequest(c.Server, paymentMethod)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) GetMeBillingStatementPDF(ctx context.Context, period string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetMeBillingStatementPDFRequest(c.Server, period)
 	if err != nil {
@@ -2071,6 +2140,18 @@ func (c *Client) ListMeNotifications(ctx context.Context, params *ListMeNotifica
 
 func (c *Client) DeleteMeNotification(ctx context.Context, notification string, params *DeleteMeNotificationParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteMeNotificationRequest(c.Server, notification, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetMeNotification(ctx context.Context, notification string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMeNotificationRequest(c.Server, notification)
 	if err != nil {
 		return nil, err
 	}
@@ -2153,8 +2234,32 @@ func (c *Client) GetWorkspaceBillingTransfer(ctx context.Context, workspace stri
 	return c.Client.Do(req)
 }
 
+func (c *Client) GetPendingWorkspaceInvite(ctx context.Context, workspace string, invite string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPendingWorkspaceInviteRequest(c.Server, workspace, invite)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) ListWorkspaceMembers(ctx context.Context, workspace string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListWorkspaceMembersRequest(c.Server, workspace)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetWorkspaceMember(ctx context.Context, workspace string, user string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWorkspaceMemberRequest(c.Server, workspace, user)
 	if err != nil {
 		return nil, err
 	}
@@ -2717,6 +2822,47 @@ func NewDeleteProjectBackupRequest(server string, project string, backup string,
 	return req, nil
 }
 
+// NewGetProjectBackupRequest generates requests for GetProjectBackup
+func NewGetProjectBackupRequest(server string, project string, backup string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project", project, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "backup", backup, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/projects/%s/backups/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewDownloadProjectBackupDatabaseRequest generates requests for DownloadProjectBackupDatabase
 func NewDownloadProjectBackupDatabaseRequest(server string, project string, backup string) (*http.Request, error) {
 	var err error
@@ -3068,6 +3214,47 @@ func NewDeleteProjectDomainRequest(server string, project string, domain string,
 			req.Header.Set("Idempotency-Key", headerParam0)
 		}
 
+	}
+
+	return req, nil
+}
+
+// NewGetProjectDomainRequest generates requests for GetProjectDomain
+func NewGetProjectDomainRequest(server string, project string, domain string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project", project, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "domain", domain, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/projects/%s/domains/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
 	}
 
 	return req, nil
@@ -4446,6 +4633,47 @@ func NewDeleteProjectVariableRequest(server string, project string, variable str
 	return req, nil
 }
 
+// NewGetProjectVariableRequest generates requests for GetProjectVariable
+func NewGetProjectVariableRequest(server string, project string, variable string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project", project, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "variable", variable, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/projects/%s/variables/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewUpdateProjectVariableRequest calls the generic UpdateProjectVariable builder with application/json body
 func NewUpdateProjectVariableRequest(server string, project string, variable string, params *UpdateProjectVariableParams, body UpdateProjectVariableJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -5149,6 +5377,40 @@ func NewListMeBillingPaymentMethodsRequest(server string) (*http.Request, error)
 	return req, nil
 }
 
+// NewGetMeBillingPaymentMethodRequest generates requests for GetMeBillingPaymentMethod
+func NewGetMeBillingPaymentMethodRequest(server string, paymentMethod string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "paymentMethod", paymentMethod, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/users/me/billing/payment-methods/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetMeBillingStatementPDFRequest generates requests for GetMeBillingStatementPDF
 func NewGetMeBillingStatementPDFRequest(server string, period string) (*http.Request, error) {
 	var err error
@@ -5388,6 +5650,40 @@ func NewDeleteMeNotificationRequest(server string, notification string, params *
 	return req, nil
 }
 
+// NewGetMeNotificationRequest generates requests for GetMeNotification
+func NewGetMeNotificationRequest(server string, notification string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "notification", notification, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/users/me/notifications/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListMeVerifyRequest generates requests for ListMeVerify
 func NewListMeVerifyRequest(server string) (*http.Request, error) {
 	var err error
@@ -5565,6 +5861,47 @@ func NewGetWorkspaceBillingTransferRequest(server string, workspace string) (*ht
 	return req, nil
 }
 
+// NewGetPendingWorkspaceInviteRequest generates requests for GetPendingWorkspaceInvite
+func NewGetPendingWorkspaceInviteRequest(server string, workspace string, invite string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspace", workspace, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "invite", invite, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/workspaces/%s/invites/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListWorkspaceMembersRequest generates requests for ListWorkspaceMembers
 func NewListWorkspaceMembersRequest(server string, workspace string) (*http.Request, error) {
 	var err error
@@ -5582,6 +5919,47 @@ func NewListWorkspaceMembersRequest(server string, workspace string) (*http.Requ
 	}
 
 	operationPath := fmt.Sprintf("/workspaces/%s/members", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetWorkspaceMemberRequest generates requests for GetWorkspaceMember
+func NewGetWorkspaceMemberRequest(server string, workspace string, user string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspace", workspace, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "user", user, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/workspaces/%s/members/%s", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -5678,6 +6056,9 @@ type ClientWithResponsesInterface interface {
 	// DeleteProjectBackupWithResponse request
 	DeleteProjectBackupWithResponse(ctx context.Context, project string, backup string, params *DeleteProjectBackupParams, reqEditors ...RequestEditorFn) (*DeleteProjectBackupResponse, error)
 
+	// GetProjectBackupWithResponse request
+	GetProjectBackupWithResponse(ctx context.Context, project string, backup string, reqEditors ...RequestEditorFn) (*GetProjectBackupResponse, error)
+
 	// DownloadProjectBackupDatabaseWithResponse request
 	DownloadProjectBackupDatabaseWithResponse(ctx context.Context, project string, backup string, reqEditors ...RequestEditorFn) (*DownloadProjectBackupDatabaseResponse, error)
 
@@ -5697,6 +6078,9 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteProjectDomainWithResponse request
 	DeleteProjectDomainWithResponse(ctx context.Context, project string, domain string, params *DeleteProjectDomainParams, reqEditors ...RequestEditorFn) (*DeleteProjectDomainResponse, error)
+
+	// GetProjectDomainWithResponse request
+	GetProjectDomainWithResponse(ctx context.Context, project string, domain string, reqEditors ...RequestEditorFn) (*GetProjectDomainResponse, error)
 
 	// UpdateProjectDomainWithBodyWithResponse request with any body
 	UpdateProjectDomainWithBodyWithResponse(ctx context.Context, project string, domain string, params *UpdateProjectDomainParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateProjectDomainResponse, error)
@@ -5768,6 +6152,9 @@ type ClientWithResponsesInterface interface {
 	// DeleteProjectVariableWithResponse request
 	DeleteProjectVariableWithResponse(ctx context.Context, project string, variable string, params *DeleteProjectVariableParams, reqEditors ...RequestEditorFn) (*DeleteProjectVariableResponse, error)
 
+	// GetProjectVariableWithResponse request
+	GetProjectVariableWithResponse(ctx context.Context, project string, variable string, reqEditors ...RequestEditorFn) (*GetProjectVariableResponse, error)
+
 	// UpdateProjectVariableWithBodyWithResponse request with any body
 	UpdateProjectVariableWithBodyWithResponse(ctx context.Context, project string, variable string, params *UpdateProjectVariableParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateProjectVariableResponse, error)
 
@@ -5816,6 +6203,9 @@ type ClientWithResponsesInterface interface {
 	// ListMeBillingPaymentMethodsWithResponse request
 	ListMeBillingPaymentMethodsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMeBillingPaymentMethodsResponse, error)
 
+	// GetMeBillingPaymentMethodWithResponse request
+	GetMeBillingPaymentMethodWithResponse(ctx context.Context, paymentMethod string, reqEditors ...RequestEditorFn) (*GetMeBillingPaymentMethodResponse, error)
+
 	// GetMeBillingStatementPDFWithResponse request
 	GetMeBillingStatementPDFWithResponse(ctx context.Context, period string, reqEditors ...RequestEditorFn) (*GetMeBillingStatementPDFResponse, error)
 
@@ -5827,6 +6217,9 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteMeNotificationWithResponse request
 	DeleteMeNotificationWithResponse(ctx context.Context, notification string, params *DeleteMeNotificationParams, reqEditors ...RequestEditorFn) (*DeleteMeNotificationResponse, error)
+
+	// GetMeNotificationWithResponse request
+	GetMeNotificationWithResponse(ctx context.Context, notification string, reqEditors ...RequestEditorFn) (*GetMeNotificationResponse, error)
 
 	// ListMeVerifyWithResponse request
 	ListMeVerifyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMeVerifyResponse, error)
@@ -5845,8 +6238,14 @@ type ClientWithResponsesInterface interface {
 	// GetWorkspaceBillingTransferWithResponse request
 	GetWorkspaceBillingTransferWithResponse(ctx context.Context, workspace string, reqEditors ...RequestEditorFn) (*GetWorkspaceBillingTransferResponse, error)
 
+	// GetPendingWorkspaceInviteWithResponse request
+	GetPendingWorkspaceInviteWithResponse(ctx context.Context, workspace string, invite string, reqEditors ...RequestEditorFn) (*GetPendingWorkspaceInviteResponse, error)
+
 	// ListWorkspaceMembersWithResponse request
 	ListWorkspaceMembersWithResponse(ctx context.Context, workspace string, reqEditors ...RequestEditorFn) (*ListWorkspaceMembersResponse, error)
+
+	// GetWorkspaceMemberWithResponse request
+	GetWorkspaceMemberWithResponse(ctx context.Context, workspace string, user string, reqEditors ...RequestEditorFn) (*GetWorkspaceMemberResponse, error)
 }
 
 type ListProjectsResponse struct {
@@ -6216,6 +6615,42 @@ func (r DeleteProjectBackupResponse) ContentType() string {
 	return ""
 }
 
+type GetProjectBackupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProjectBackupEntry
+	JSON400      *ErrorResponse
+	JSON401      *ErrorResponse
+	JSON403      *ErrorResponse
+	JSON404      *ErrorResponse
+	JSON429      *ErrorResponse
+	JSON500      *ErrorResponse
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProjectBackupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProjectBackupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProjectBackupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DownloadProjectBackupDatabaseResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -6429,6 +6864,42 @@ func (r DeleteProjectDomainResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteProjectDomainResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetProjectDomainResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProjectDomainOutput
+	JSON400      *ErrorResponse
+	JSON401      *ErrorResponse
+	JSON403      *ErrorResponse
+	JSON404      *ErrorResponse
+	JSON429      *ErrorResponse
+	JSON500      *ErrorResponse
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProjectDomainResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProjectDomainResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProjectDomainResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -7181,6 +7652,42 @@ func (r DeleteProjectVariableResponse) ContentType() string {
 	return ""
 }
 
+type GetProjectVariableResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProjectVariableOutput
+	JSON400      *ErrorResponse
+	JSON401      *ErrorResponse
+	JSON403      *ErrorResponse
+	JSON404      *ErrorResponse
+	JSON429      *ErrorResponse
+	JSON500      *ErrorResponse
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProjectVariableResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProjectVariableResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProjectVariableResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type UpdateProjectVariableResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -7679,6 +8186,42 @@ func (r ListMeBillingPaymentMethodsResponse) ContentType() string {
 	return ""
 }
 
+type GetMeBillingPaymentMethodResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *PaymentMethodOutput
+	JSON400      *ErrorResponse
+	JSON401      *ErrorResponse
+	JSON403      *ErrorResponse
+	JSON404      *ErrorResponse
+	JSON429      *ErrorResponse
+	JSON500      *ErrorResponse
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMeBillingPaymentMethodResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMeBillingPaymentMethodResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMeBillingPaymentMethodResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetMeBillingStatementPDFResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -7814,6 +8357,42 @@ func (r DeleteMeNotificationResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteMeNotificationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMeNotificationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *NotificationOutput
+	JSON400      *ErrorResponse
+	JSON401      *ErrorResponse
+	JSON403      *ErrorResponse
+	JSON404      *ErrorResponse
+	JSON429      *ErrorResponse
+	JSON500      *ErrorResponse
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMeNotificationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMeNotificationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMeNotificationResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -7996,6 +8575,42 @@ func (r GetWorkspaceBillingTransferResponse) ContentType() string {
 	return ""
 }
 
+type GetPendingWorkspaceInviteResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *WorkspaceMemberOutput
+	JSON400      *ErrorResponse
+	JSON401      *ErrorResponse
+	JSON403      *ErrorResponse
+	JSON404      *ErrorResponse
+	JSON429      *ErrorResponse
+	JSON500      *ErrorResponse
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPendingWorkspaceInviteResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPendingWorkspaceInviteResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPendingWorkspaceInviteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListWorkspaceMembersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -8026,6 +8641,42 @@ func (r ListWorkspaceMembersResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListWorkspaceMembersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetWorkspaceMemberResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *WorkspaceMemberOutput
+	JSON400      *ErrorResponse
+	JSON401      *ErrorResponse
+	JSON403      *ErrorResponse
+	JSON404      *ErrorResponse
+	JSON429      *ErrorResponse
+	JSON500      *ErrorResponse
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWorkspaceMemberResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWorkspaceMemberResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWorkspaceMemberResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -8146,6 +8797,15 @@ func (c *ClientWithResponses) DeleteProjectBackupWithResponse(ctx context.Contex
 	return ParseDeleteProjectBackupResponse(rsp)
 }
 
+// GetProjectBackupWithResponse request returning *GetProjectBackupResponse
+func (c *ClientWithResponses) GetProjectBackupWithResponse(ctx context.Context, project string, backup string, reqEditors ...RequestEditorFn) (*GetProjectBackupResponse, error) {
+	rsp, err := c.GetProjectBackup(ctx, project, backup, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProjectBackupResponse(rsp)
+}
+
 // DownloadProjectBackupDatabaseWithResponse request returning *DownloadProjectBackupDatabaseResponse
 func (c *ClientWithResponses) DownloadProjectBackupDatabaseWithResponse(ctx context.Context, project string, backup string, reqEditors ...RequestEditorFn) (*DownloadProjectBackupDatabaseResponse, error) {
 	rsp, err := c.DownloadProjectBackupDatabase(ctx, project, backup, reqEditors...)
@@ -8206,6 +8866,15 @@ func (c *ClientWithResponses) DeleteProjectDomainWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseDeleteProjectDomainResponse(rsp)
+}
+
+// GetProjectDomainWithResponse request returning *GetProjectDomainResponse
+func (c *ClientWithResponses) GetProjectDomainWithResponse(ctx context.Context, project string, domain string, reqEditors ...RequestEditorFn) (*GetProjectDomainResponse, error) {
+	rsp, err := c.GetProjectDomain(ctx, project, domain, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProjectDomainResponse(rsp)
 }
 
 // UpdateProjectDomainWithBodyWithResponse request with arbitrary body returning *UpdateProjectDomainResponse
@@ -8428,6 +9097,15 @@ func (c *ClientWithResponses) DeleteProjectVariableWithResponse(ctx context.Cont
 	return ParseDeleteProjectVariableResponse(rsp)
 }
 
+// GetProjectVariableWithResponse request returning *GetProjectVariableResponse
+func (c *ClientWithResponses) GetProjectVariableWithResponse(ctx context.Context, project string, variable string, reqEditors ...RequestEditorFn) (*GetProjectVariableResponse, error) {
+	rsp, err := c.GetProjectVariable(ctx, project, variable, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProjectVariableResponse(rsp)
+}
+
 // UpdateProjectVariableWithBodyWithResponse request with arbitrary body returning *UpdateProjectVariableResponse
 func (c *ClientWithResponses) UpdateProjectVariableWithBodyWithResponse(ctx context.Context, project string, variable string, params *UpdateProjectVariableParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateProjectVariableResponse, error) {
 	rsp, err := c.UpdateProjectVariableWithBody(ctx, project, variable, params, contentType, body, reqEditors...)
@@ -8578,6 +9256,15 @@ func (c *ClientWithResponses) ListMeBillingPaymentMethodsWithResponse(ctx contex
 	return ParseListMeBillingPaymentMethodsResponse(rsp)
 }
 
+// GetMeBillingPaymentMethodWithResponse request returning *GetMeBillingPaymentMethodResponse
+func (c *ClientWithResponses) GetMeBillingPaymentMethodWithResponse(ctx context.Context, paymentMethod string, reqEditors ...RequestEditorFn) (*GetMeBillingPaymentMethodResponse, error) {
+	rsp, err := c.GetMeBillingPaymentMethod(ctx, paymentMethod, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMeBillingPaymentMethodResponse(rsp)
+}
+
 // GetMeBillingStatementPDFWithResponse request returning *GetMeBillingStatementPDFResponse
 func (c *ClientWithResponses) GetMeBillingStatementPDFWithResponse(ctx context.Context, period string, reqEditors ...RequestEditorFn) (*GetMeBillingStatementPDFResponse, error) {
 	rsp, err := c.GetMeBillingStatementPDF(ctx, period, reqEditors...)
@@ -8612,6 +9299,15 @@ func (c *ClientWithResponses) DeleteMeNotificationWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseDeleteMeNotificationResponse(rsp)
+}
+
+// GetMeNotificationWithResponse request returning *GetMeNotificationResponse
+func (c *ClientWithResponses) GetMeNotificationWithResponse(ctx context.Context, notification string, reqEditors ...RequestEditorFn) (*GetMeNotificationResponse, error) {
+	rsp, err := c.GetMeNotification(ctx, notification, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMeNotificationResponse(rsp)
 }
 
 // ListMeVerifyWithResponse request returning *ListMeVerifyResponse
@@ -8667,6 +9363,15 @@ func (c *ClientWithResponses) GetWorkspaceBillingTransferWithResponse(ctx contex
 	return ParseGetWorkspaceBillingTransferResponse(rsp)
 }
 
+// GetPendingWorkspaceInviteWithResponse request returning *GetPendingWorkspaceInviteResponse
+func (c *ClientWithResponses) GetPendingWorkspaceInviteWithResponse(ctx context.Context, workspace string, invite string, reqEditors ...RequestEditorFn) (*GetPendingWorkspaceInviteResponse, error) {
+	rsp, err := c.GetPendingWorkspaceInvite(ctx, workspace, invite, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPendingWorkspaceInviteResponse(rsp)
+}
+
 // ListWorkspaceMembersWithResponse request returning *ListWorkspaceMembersResponse
 func (c *ClientWithResponses) ListWorkspaceMembersWithResponse(ctx context.Context, workspace string, reqEditors ...RequestEditorFn) (*ListWorkspaceMembersResponse, error) {
 	rsp, err := c.ListWorkspaceMembers(ctx, workspace, reqEditors...)
@@ -8674,6 +9379,15 @@ func (c *ClientWithResponses) ListWorkspaceMembersWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseListWorkspaceMembersResponse(rsp)
+}
+
+// GetWorkspaceMemberWithResponse request returning *GetWorkspaceMemberResponse
+func (c *ClientWithResponses) GetWorkspaceMemberWithResponse(ctx context.Context, workspace string, user string, reqEditors ...RequestEditorFn) (*GetWorkspaceMemberResponse, error) {
+	rsp, err := c.GetWorkspaceMember(ctx, workspace, user, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWorkspaceMemberResponse(rsp)
 }
 
 // ParseListProjectsResponse parses an HTTP response from a ListProjectsWithResponse call
@@ -9405,6 +10119,74 @@ func ParseDeleteProjectBackupResponse(rsp *http.Response) (*DeleteProjectBackupR
 	return response, nil
 }
 
+// ParseGetProjectBackupResponse parses an HTTP response from a GetProjectBackupWithResponse call
+func ParseGetProjectBackupResponse(rsp *http.Response) (*GetProjectBackupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProjectBackupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProjectBackupEntry
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseDownloadProjectBackupDatabaseResponse parses an HTTP response from a DownloadProjectBackupDatabaseWithResponse call
 func ParseDownloadProjectBackupDatabaseResponse(rsp *http.Response) (*DownloadProjectBackupDatabaseResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -9814,6 +10596,74 @@ func ParseDeleteProjectDomainResponse(rsp *http.Response) (*DeleteProjectDomainR
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetProjectDomainResponse parses an HTTP response from a GetProjectDomainWithResponse call
+func ParseGetProjectDomainResponse(rsp *http.Response) (*GetProjectDomainResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProjectDomainResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProjectDomainOutput
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest ErrorResponse
@@ -11379,6 +12229,74 @@ func ParseDeleteProjectVariableResponse(rsp *http.Response) (*DeleteProjectVaria
 	return response, nil
 }
 
+// ParseGetProjectVariableResponse parses an HTTP response from a GetProjectVariableWithResponse call
+func ParseGetProjectVariableResponse(rsp *http.Response) (*GetProjectVariableResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProjectVariableResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProjectVariableOutput
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseUpdateProjectVariableResponse parses an HTTP response from a UpdateProjectVariableWithResponse call
 func ParseUpdateProjectVariableResponse(rsp *http.Response) (*UpdateProjectVariableResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -12289,6 +13207,74 @@ func ParseListMeBillingPaymentMethodsResponse(rsp *http.Response) (*ListMeBillin
 	return response, nil
 }
 
+// ParseGetMeBillingPaymentMethodResponse parses an HTTP response from a GetMeBillingPaymentMethodWithResponse call
+func ParseGetMeBillingPaymentMethodResponse(rsp *http.Response) (*GetMeBillingPaymentMethodResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMeBillingPaymentMethodResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PaymentMethodOutput
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetMeBillingStatementPDFResponse parses an HTTP response from a GetMeBillingStatementPDFWithResponse call
 func ParseGetMeBillingStatementPDFResponse(rsp *http.Response) (*GetMeBillingStatementPDFResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -12520,6 +13506,74 @@ func ParseDeleteMeNotificationResponse(rsp *http.Response) (*DeleteMeNotificatio
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMeNotificationResponse parses an HTTP response from a GetMeNotificationWithResponse call
+func ParseGetMeNotificationResponse(rsp *http.Response) (*GetMeNotificationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMeNotificationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NotificationOutput
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest ErrorResponse
@@ -12852,6 +13906,74 @@ func ParseGetWorkspaceBillingTransferResponse(rsp *http.Response) (*GetWorkspace
 	return response, nil
 }
 
+// ParseGetPendingWorkspaceInviteResponse parses an HTTP response from a GetPendingWorkspaceInviteWithResponse call
+func ParseGetPendingWorkspaceInviteResponse(rsp *http.Response) (*GetPendingWorkspaceInviteResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPendingWorkspaceInviteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkspaceMemberOutput
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListWorkspaceMembersResponse parses an HTTP response from a ListWorkspaceMembersWithResponse call
 func ParseListWorkspaceMembersResponse(rsp *http.Response) (*ListWorkspaceMembersResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -12868,6 +13990,74 @@ func ParseListWorkspaceMembersResponse(rsp *http.Response) (*ListWorkspaceMember
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []WorkspaceMemberOutput
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetWorkspaceMemberResponse parses an HTTP response from a GetWorkspaceMemberWithResponse call
+func ParseGetWorkspaceMemberResponse(rsp *http.Response) (*GetWorkspaceMemberResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWorkspaceMemberResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkspaceMemberOutput
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
