@@ -271,7 +271,6 @@ type ProjectBackupEntry struct {
 	CreatedAt    time.Time          `json:"created_at"`
 	DatabaseSize *int               `json:"database_size,omitempty"`
 	Id           openapi_types.UUID `json:"id"`
-	Runtime      *string            `json:"runtime,omitempty"`
 	Size         *int               `json:"size,omitempty"`
 	Status       string             `json:"status"`
 	StorageSize  *int               `json:"storage_size,omitempty"`
