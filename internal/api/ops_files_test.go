@@ -39,7 +39,7 @@ func TestFilePathsRoundTrip(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			if err := client.PutProjectFile(ctx, "test", name, "text/plain", strings.NewReader("body"), nil); err != nil {
 				t.Fatal(err)
 			}
