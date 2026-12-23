@@ -764,7 +764,7 @@ type GetProjectLogsParams struct {
 	// Until RFC 3339 upper bound on the time window.
 	Until *time.Time `form:"until,omitempty" json:"until,omitempty"`
 
-	// Q Free-text filter on log lines.
+	// Q Return only log lines that contain this text. Case-sensitive.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
 	// Cursor Cursor for the next page.
