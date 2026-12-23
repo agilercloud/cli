@@ -65,6 +65,24 @@ func TestLogTailerPollPaginatesDeduplicatesAndAdvances(t *testing.T) {
 	}
 }
 
+func TestLogTailerPrintsRepeatedMessages(t *testing.T) {
+	a, out, _ := newTestApp(t)
+	start := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
+	const request = "00000000-0000-0000-0000-000000000001"
+	first := logEntry(request, start, "repeated")
+	second := logEntry(request, start.Add(time.Microsecond), "repeated")
+	tailer := &logTailer{out: a.Output, since: start, seen: map[string]struct{}{}}
+	tailer.fetch = func(context.Context, api.LogsQuery) (*api.LogsPage, error) {
+		return &api.LogsPage{Items: []api.LogEntry{first, second, first}}, nil
+	}
+	if err := tailer.poll(context.Background()); err != nil {
+		t.Fatalf("poll: %v", err)
+	}
+	if got := strings.Count(out.String(), "repeated"); got != 2 {
+		t.Fatalf("printed %d times, want 2:\n%s", got, out.String())
+	}
+}
+
 func TestLogTailerPollResetsLargeSeenSet(t *testing.T) {
 	a, _, _ := newTestApp(t)
 	tailer := &logTailer{

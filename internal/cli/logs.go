@@ -64,7 +64,7 @@ func (t *logTailer) poll(ctx context.Context) error {
 		}
 
 		for _, entry := range page.Items {
-			key := entry.RequestId.String() + entry.Message
+			key := entry.RequestId.String() + entry.Timestamp.Format(time.RFC3339Nano) + entry.Message
 			if _, duplicate := t.seen[key]; duplicate {
 				continue
 			}
