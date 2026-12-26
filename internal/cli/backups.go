@@ -171,7 +171,7 @@ func newBackupsCmd(a *app.App) *cobra.Command {
 
 	policySet := &cobra.Command{
 		Use:   "set",
-		Short: "Update backup policy (--frequency-days, --retention-days)",
+		Short: "Update backup policy (--frequency-days, --retention-days, --window-start-hour-utc)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			projectID, err := requireProjectID(a)
@@ -190,8 +190,13 @@ func newBackupsCmd(a *app.App) *cobra.Command {
 				in.RetentionDays = &v
 				touched = true
 			}
+			if cmd.Flags().Changed("window-start-hour-utc") {
+				v, _ := cmd.Flags().GetInt("window-start-hour-utc")
+				in.WindowStartHourUtc = &v
+				touched = true
+			}
 			if !touched {
-				return fmt.Errorf("provide --frequency-days and/or --retention-days")
+				return fmt.Errorf("provide at least one of --frequency-days, --retention-days, or --window-start-hour-utc")
 			}
 			policy, err := a.API.SetBackupPolicy(cmd.Context(), projectID, in)
 			if err != nil {
@@ -203,6 +208,7 @@ func newBackupsCmd(a *app.App) *cobra.Command {
 	}
 	policySet.Flags().Int("frequency-days", 0, "Backup frequency in days (0 disables)")
 	policySet.Flags().Int("retention-days", 0, "Backup retention in days")
+	policySet.Flags().Int("window-start-hour-utc", 0, "UTC hour (0-23) at which the two-hour window for starting automatic backups opens")
 	policy.AddCommand(policySet)
 
 	cmd.AddCommand(policy)
@@ -235,6 +241,7 @@ func renderBackupPolicy(w *output.Writer, p api.BackupPolicy) {
 	}
 	w.Text("Frequency: every %d days", p.FrequencyDays)
 	w.Text("Retention: %d days", p.RetentionDays)
+	w.Text("Window: %02d:00-%02d:00 UTC", p.WindowStartHourUtc, (p.WindowStartHourUtc+2)%24)
 }
 
 // BackupDownloadOptions contains the parsed values for one artifact download.

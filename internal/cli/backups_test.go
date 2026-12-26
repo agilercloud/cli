@@ -2,12 +2,14 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -152,4 +154,53 @@ func TestRunBackupDownloadPreservesDestinationOnStreamFailure(t *testing.T) {
 	if string(got) != "original" {
 		t.Fatalf("destination = %q, want original", got)
 	}
+}
+
+func TestBackupPolicySet(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		want map[string]any
+	}{
+		{"window at midnight", []string{"--window-start-hour-utc", "0"}, map[string]any{"window_start_hour_utc": float64(0)}},
+		{"all fields", []string{"--frequency-days", "7", "--retention-days", "14", "--window-start-hour-utc", "23"},
+			map[string]any{"frequency_days": float64(7), "retention_days": float64(14), "window_start_hour_utc": float64(23)}},
+		{"window omitted", []string{"--retention-days", "14"}, map[string]any{"retention_days": float64(14)}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var body map[string]any
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodPatch || r.URL.Path != "/v1/projects/proj-1/backups/policy" {
+					t.Errorf("request = %s %s", r.Method, r.URL.Path)
+				}
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Error(err)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"frequency_days":1,"retention_days":30,"window_start_hour_utc":2}`))
+			}))
+			defer srv.Close()
+			a, out, _ := newTestApp(t)
+			a.API = api.NewClient(srv.URL, "test-key", api.Options{})
+			cmd := newBackupsCmd(a)
+			cmd.SetArgs(append([]string{"policy", "set"}, tc.args...))
+			if err := cmd.Execute(); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(body, tc.want) {
+				t.Fatalf("body = %#v, want %#v", body, tc.want)
+			}
+			if !strings.Contains(out.String(), "Window: 02:00-04:00 UTC") {
+				t.Fatalf("output = %q", out.String())
+			}
+		})
+	}
+	t.Run("no flags", func(t *testing.T) {
+		a, _, _ := newTestApp(t) // No API client: the command must fail before sending.
+		cmd := newBackupsCmd(a)
+		cmd.SetArgs([]string{"policy", "set"})
+		if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "--window-start-hour-utc") {
+			t.Fatalf("error = %v", err)
+		}
+	})
 }

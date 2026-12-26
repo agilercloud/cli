@@ -280,6 +280,9 @@ type ProjectBackupEntry struct {
 type ProjectBackupPolicyOutput struct {
 	FrequencyDays int `json:"frequency_days"`
 	RetentionDays int `json:"retention_days"`
+
+	// WindowStartHourUtc UTC hour at which the two-hour window for starting automatic backups opens.
+	WindowStartHourUtc int `json:"window_start_hour_utc"`
 }
 
 // ProjectDetail defines model for ProjectDetail.
@@ -512,6 +515,7 @@ type RuntimeOutput struct {
 // SelfUser defines model for SelfUser.
 type SelfUser struct {
 	CreatedAt       time.Time          `json:"created_at"`
+	DisplayUtc      bool               `json:"display_utc"`
 	EffectiveScopes []string           `json:"effective_scopes"`
 	Email           string             `json:"email"`
 	Id              openapi_types.UUID `json:"id"`
@@ -540,6 +544,9 @@ type UpdateBillingInput struct {
 type UpdateProjectBackupPolicyInput struct {
 	FrequencyDays *int `json:"frequency_days,omitempty"`
 	RetentionDays *int `json:"retention_days,omitempty"`
+
+	// WindowStartHourUtc UTC hour at which the two-hour window for starting automatic backups opens.
+	WindowStartHourUtc *int `json:"window_start_hour_utc,omitempty"`
 }
 
 // UpdateProjectDomainInput defines model for UpdateProjectDomainInput.

@@ -281,6 +281,21 @@ func TestRenderBackupsList(t *testing.T) {
 		func(w *output.Writer) { renderBackupsList(w, data) }, output.FormatText, false)
 }
 
+func TestRenderBackupPolicyWindow(t *testing.T) {
+	for hour, want := range map[int]string{
+		0:  "Window: 00:00-02:00 UTC\n",
+		2:  "Window: 02:00-04:00 UTC\n",
+		22: "Window: 22:00-00:00 UTC\n",
+		23: "Window: 23:00-01:00 UTC\n",
+	} {
+		var buf bytes.Buffer
+		renderBackupPolicy(output.New(output.FormatText, false, &buf, &bytes.Buffer{}), api.BackupPolicy{WindowStartHourUtc: hour})
+		if !strings.HasSuffix(buf.String(), want) {
+			t.Errorf("hour %d: output = %q, want suffix %q", hour, buf.String(), want)
+		}
+	}
+}
+
 func TestRenderLogsList(t *testing.T) {
 	data := []api.LogEntry{
 		{Timestamp: testTime, Priority: "INFO", Message: "hello", RequestId: testID1},
